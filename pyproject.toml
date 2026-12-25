@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "clinesting"
 version = "1.0.3"
 description = "Fast 2D sheet nesting CLI (bundled native executable)"
 readme = "README.md"
-license = { file = "LICENSE.txt" }
+license = "MIT"
 requires-python = ">=3.8"
 
 [project.scripts]
@@ -15,6 +15,7 @@ clinesting = "clinesting.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
+license-files = ["LICENSE.txt"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
