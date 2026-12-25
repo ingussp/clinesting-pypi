@@ -5,3 +5,7 @@ build/
 *.egg-info/
 *.whl
 .venv/
+
+# Bundled native binaries are build artifacts, not committed.
+src/clinesting/bin/*
+!src/clinesting/bin/.gitkeep

@@ -1,10 +1,12 @@
+"""Console entry point for clinesting."""
+
 import sys
 
 from . import binary_path
 
 
 def main():
+    """Forward CLI arguments to the native binary and exit with its code."""
     import subprocess
 
-    # Forward all CLI arguments and return the same exit code.
-    sys.exit(subprocess.call([str(binary_path()), *sys.argv[1:]]))
+    sys.exit(subprocess.run([str(binary_path()), *sys.argv[1:]]).returncode)
