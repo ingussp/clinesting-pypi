@@ -1,0 +1,157 @@
+name: Build wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Native engine (CLI-nesting) release whose binary is bundled into each
+  # wheel. Keep in sync with the [project] version in pyproject.toml:
+  #   CLI-nesting v1.04  ->  clinesting wheel 1.0.4
+  CLI_NESTING_TAG: v1.04
+
+jobs:
+  build-wheels:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows x86_64
+            runner: windows-2022
+            plat-name: win_amd64
+          - platform: Linux x86_64
+            runner: ubuntu-22.04
+            plat-name: manylinux_2_28_x86_64
+            manylinux-arch: x86_64
+          - platform: Linux aarch64
+            runner: ubuntu-22.04-arm
+            plat-name: manylinux_2_28_aarch64
+            manylinux-arch: aarch64
+          - platform: macOS universal2
+            runner: macos-15
+            plat-name: macosx_13_0_universal2
+
+    steps:
+      - name: Checkout clinesting-pypi
+        uses: actions/checkout@v7
+
+      # Source is only needed where the native binary is compiled on the
+      # runner itself (Windows and macOS). Linux compiles its binary inside
+      # the manylinux_2_28 container (see the Linux wheel step) so the wheel
+      # is honestly tagged manylinux_2_28.
+      - name: Checkout CLI-nesting source
+        if: runner.os == 'Windows' || runner.os == 'macOS'
+        uses: actions/checkout@v7
+        with:
+          repository: ingussp/CLI-nesting
+          ref: ${{ env.CLI_NESTING_TAG }}
+          path: cli-nesting-src
+
+      - uses: actions/setup-python@v7
+        if: runner.os != 'Linux'
+        with:
+          python-version: '3.11'
+
+      - name: Build native binary (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cd cli-nesting-src
+          cmake --preset windows-release
+          cmake --build --preset windows-release --target clinesting_cli --parallel 4
+          mkdir -p ../src/clinesting/bin
+          cp build-release/Release/clinesting.exe ../src/clinesting/bin/clinesting.exe
+
+      - name: Build native binary (macOS universal2)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
+          brew install cmake ninja
+          cd cli-nesting-src
+          cmake --preset macos-universal-release
+          cmake --build --preset macos-universal-release --target clinesting_cli --parallel 4
+          codesign --force --sign - build-macos-universal-release/clinesting
+          mkdir -p ../src/clinesting/bin
+          cp build-macos-universal-release/clinesting ../src/clinesting/bin/clinesting
+
+      - name: Build wheel (Windows/macOS)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          python -m pip install --quiet --upgrade pip build
+          python -m build --wheel \
+            --config-setting=--build-option=--plat-name=${{ matrix.plat-name }} \
+            --outdir dist
+
+      - name: Build wheel (Linux, inside manylinux_2_28)
+        if: runner.os == 'Linux'
+        env:
+          PLAT_NAME: ${{ matrix.plat-name }}
+        run: |
+          docker run --rm \
+            -v "$PWD":/project \
+            -w /project \
+            -e PLAT_NAME \
+            -e CLI_NESTING_TAG \
+            "quay.io/pypa/manylinux_2_28_${{ matrix.manylinux-arch }}" \
+            bash -c '
+              set -euo pipefail
+              PY=/opt/python/cp311-cp311/bin/python
+              export PATH="/opt/python/cp311-cp311/bin:$PATH"
+              "$PY" -m pip install --quiet --upgrade pip build cmake ninja
+              command -v git >/dev/null 2>&1 || (dnf install -y git || yum install -y git)
+              git clone --depth 1 --branch "$CLI_NESTING_TAG" https://github.com/ingussp/CLI-nesting.git /tmp/cli-nesting
+              cd /tmp/cli-nesting
+              cmake --preset linux-release
+              cmake --build --preset linux-release --target clinesting_cli --parallel 2
+              mkdir -p /project/src/clinesting/bin
+              cp build-linux-release/clinesting /project/src/clinesting/bin/clinesting
+              cd /project
+              "$PY" -m build --wheel --config-setting=--build-option=--plat-name="$PLAT_NAME" --outdir dist
+            '
+
+      - name: Verify wheel
+        shell: bash
+        run: |
+          wheel=$(ls dist/*.whl)
+          echo "Built: $wheel"
+          case "$wheel" in
+            *-any.whl) echo "::error::wheel is pure-python (any tag); platform tag was not applied"; exit 1 ;;
+          esac
+          python -c 'import zipfile,sys; n=zipfile.ZipFile(sys.argv[1]).namelist(); assert any(x.startswith("clinesting/bin/") for x in n), n; print("binary present")' "$wheel"
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.platform }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish:
+    name: Publish to PyPI
+    needs: build-wheels
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Download wheels
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # Requires Trusted Publishing to be enabled for the "clinesting" project
+      # on PyPI (publishing -> trusted publishers -> add this repo/workflow).
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
