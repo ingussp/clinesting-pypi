@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 dist/
 build/
+wheelhouse/
 *.egg-info/
 *.whl
 .venv/
