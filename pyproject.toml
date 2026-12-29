@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clinesting"
-version = "1.0.4"
+version = "1.0.5"
 description = "Fast 2D sheet nesting CLI (bundled native executable)"
 readme = "README.md"
 license = "MIT"
