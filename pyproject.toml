@@ -10,6 +10,16 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE.txt"]
 requires-python = ">=3.8"
+authors = [
+    { name = "Ingus Pusmucans", email = "info@1nesting.com" },
+]
+keywords = ["nesting", "freecad", "2d", "sheet"]
+
+[project.urls]
+Homepage = "https://github.com/ingussp/CLI-nesting"
+Source = "https://github.com/ingussp/CLI-nesting"
+Documentation = "https://1nesting.com/freecad/"
+"Bug Tracker" = "https://github.com/ingussp/CLI-nesting/issues"
 
 [project.scripts]
 clinesting = "clinesting.cli:main"
