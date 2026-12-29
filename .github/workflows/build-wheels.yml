@@ -13,8 +13,8 @@ permissions:
 env:
   # Native engine (CLI-nesting) release whose binary is bundled into each
   # wheel. Keep in sync with the [project] version in pyproject.toml:
-  #   CLI-nesting v1.05  ->  clinesting wheel 1.0.5
-  CLI_NESTING_TAG: v1.05
+  #   CLI-nesting v1.06  ->  clinesting wheel 1.0.6
+  CLI_NESTING_TAG: v1.06
 
 jobs:
   build-wheels:
