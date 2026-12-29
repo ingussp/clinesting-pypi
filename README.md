@@ -12,5 +12,9 @@ pip install clinesting
 ## Usage
 
 ```
-clinesting input.json
+clinesting --version
+clinesting --input input.json
 ```
+
+Version 1.0.5 bundles [CLI-nesting v1.05](https://github.com/ingussp/CLI-nesting/releases/tag/v1.05).
+It reuses validated placement patterns for repeated parts inside matching holes.

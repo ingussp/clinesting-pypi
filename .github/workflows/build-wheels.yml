@@ -13,8 +13,8 @@ permissions:
 env:
   # Native engine (CLI-nesting) release whose binary is bundled into each
   # wheel. Keep in sync with the [project] version in pyproject.toml:
-  #   CLI-nesting v1.04  ->  clinesting wheel 1.0.4
-  CLI_NESTING_TAG: v1.04
+  #   CLI-nesting v1.05  ->  clinesting wheel 1.0.5
+  CLI_NESTING_TAG: v1.05
 
 jobs:
   build-wheels:
@@ -128,7 +128,20 @@ jobs:
           case "$wheel" in
             *-any.whl) echo "::error::wheel is pure-python (any tag); platform tag was not applied"; exit 1 ;;
           esac
-          python -c 'import zipfile,sys; n=zipfile.ZipFile(sys.argv[1]).namelist(); assert any(x.startswith("clinesting/bin/") for x in n), n; print("binary present")' "$wheel"
+          python - "$wheel" <<'PY'
+          import os, subprocess, sys, tempfile, zipfile
+          from pathlib import Path
+
+          engine = "clinesting.exe" if sys.platform == "win32" else "clinesting"
+          expected = "clinesting " + os.environ["CLI_NESTING_TAG"].lstrip("v")
+          with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(sys.argv[1]) as wheel:
+              binary = Path(wheel.extract("clinesting/bin/" + engine, tmp))
+              binary.chmod(0o755)
+              actual = subprocess.check_output([str(binary), "--version"], text=True, timeout=30).strip()
+              if actual != expected:
+                  raise SystemExit(f"Expected {expected}, got {actual}")
+              print(actual)
+          PY
 
       - name: Upload wheel
         uses: actions/upload-artifact@v7
